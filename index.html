@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101010">
+<title>Controle de Horas Extras</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#151515;--line:#292929;--muted:#999;--text:#f5f5f5;--accent:#b9f36b;--danger:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{width:min(920px,100%);margin:auto;padding:28px 18px 50px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+h1{font-size:clamp(23px,5vw,34px);line-height:1.1;margin:0;letter-spacing:-.8px}h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin:7px 0 0;font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#101010;border:1px solid var(--line);border-radius:13px;padding:13px;min-width:0}
+.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.7px}
+.stat strong{display:block;font-size:clamp(19px,4vw,26px);margin-top:5px;font-variant-numeric:tabular-nums}
+.monthbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.monthbar h2{font-size:19px;margin:0;text-transform:capitalize}
+button,.btn{border:1px solid var(--line);background:#202020;color:var(--text);border-radius:10px;padding:10px 13px;font:inherit;cursor:pointer}
+button:hover,.btn:hover{border-color:#777}button.primary{background:var(--accent);color:#101010;border-color:var(--accent);font-weight:700}
+button.danger{color:var(--danger)}button:disabled{opacity:.4;cursor:not-allowed}
+.week,.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.week div{text-align:center;color:var(--muted);font-size:11px;padding:5px 0}
+.day{min-height:64px;padding:7px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;background:#101010;border:1px solid #242424;border-radius:10px;cursor:pointer}
+.day .num{font-size:13px}.day .hours{font-size:10px;color:var(--accent);font-weight:700}
+.day.today{border-color:#777}.day.selected{outline:2px solid var(--accent);background:#1d2417}.day.has{background:#172016;border-color:#35482a}.day.empty{visibility:hidden}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;color:#c9c9c9;font-size:12px;margin-bottom:6px}
+input,textarea{width:100%;background:#0c0c0c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:72px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.entryhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.entryhead h3{font-size:16px;margin:0}
+.record{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.record small{color:var(--muted);display:block}.record strong{font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+footer{text-align:center;color:#777;font-size:12px;margin-top:22px}
+@media(max-width:560px){main{padding:20px 12px 36px}.panel{padding:14px;border-radius:15px}.stats{gap:7px}.stat{padding:10px}.day{min-height:55px;padding:6px 2px}.calendar,.week{gap:4px}.monthbar h2{font-size:17px}.formgrid{gap:9px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>CONTROLE <span>DE HORAS</span></h1><p class="sub">Seu registro pessoal de horas extras.</p></div><button id="todayBtn" title="Ir para o mês atual">Hoje</button></header>
+<section class="panel stats">
+<div class="stat"><small>Total do mês</small><strong id="monthTotal">0h 00min</strong></div>
+<div class="stat"><small>Dias registrados</small><strong id="daysTotal">0</strong></div>
+<div class="stat"><small>Total do ano</small><strong id="yearTotal">0h 00min</strong></div>
+</section>
+<section class="panel">
+<div class="monthbar"><button id="prev" aria-label="Mês anterior">‹</button><h2 id="monthTitle"></h2><button id="next" aria-label="Próximo mês">›</button></div>
+<div class="week"><div>DOM</div><div>SEG</div><div>TER</div><div>QUA</div><div>QUI</div><div>SEX</div><div>SÁB</div></div>
+<div class="calendar" id="calendar"></div>
+</section>
+<section class="panel">
+<div class="entryhead"><h3 id="formTitle">Registrar horas</h3><span class="note" id="selectedLabel"></span></div>
+<div class="formgrid">
+<div><label for="hours">Horas</label><input id="hours" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0"></div>
+<div><label for="minutes">Minutos</label><input id="minutes" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></div>
+</div>
+<div style="margin-top:12px"><label for="note">Observação (opcional)</label><textarea id="note" placeholder="Ex.: permaneci após o expediente"></textarea></div>
+<div class="actions"><button class="primary" id="save">Salvar registro</button><button id="clear">Limpar campos</button><button class="danger" id="delete" hidden>Excluir dia</button></div>
+<p class="note" id="feedback" aria-live="polite"></p>
+</section>
+<section class="panel">
+<div class="entryhead"><h3>Registros do mês</h3><span class="note" id="recordsCount">0 registros</span></div>
+<div id="records"><p class="note">Nenhuma hora registrada neste mês.</p></div>
+</section>
+<section class="panel">
+<div class="entryhead"><h3>Backup dos dados</h3></div>
+<p class="note">Os registros ficam salvos neste navegador e aparelho. Exporte uma cópia para guardar ou transferir seus dados.</p>
+<div class="tools"><button id="export">Exportar backup</button><label class="btn" for="importFile" style="margin:0;cursor:pointer">Importar backup</label><input id="importFile" type="file" accept="application/json" hidden></div>
+</section>
+<footer>Dados salvos localmente neste dispositivo.</footer>
+</main>
+<script>
+(()=>{
+const KEY='controle-horas-extras-v1';
+let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){data={}}
+let view=new Date();view.setDate(1);
+let selected=iso(new Date());
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
+function mins(k){return (Number(data[k]?.hours)||0)*60+(Number(data[k]?.minutes)||0)}
+function fmt(n){return Math.floor(n/60)+'h '+pad(n%60)+'min'}
+function saveData(){localStorage.setItem(KEY,JSON.stringify(data))}
+function monthKeys(){const prefix=view.getFullYear()+'-'+pad(view.getMonth()+1)+'-';return Object.keys(data).filter(k=>k.startsWith(prefix)).sort()}
+function render(){
+$('monthTitle').textContent=view.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+const first=new Date(view.getFullYear(),view.getMonth(),1),last=new Date(view.getFullYear(),view.getMonth()+1,0);
+const cal=$('calendar');cal.innerHTML='';
+for(let i=0;i<first.getDay();i++){const e=document.createElement('div');e.className='day empty';cal.append(e)}
+for(let n=1;n<=last.getDate();n++){
+ const d=new Date(view.getFullYear(),view.getMonth(),n),k=iso(d),entry=data[k],el=document.createElement('button');
+ el.className='day'+(k===iso(new Date())?' today':'')+(k===selected?' selected':'')+(entry?' has':'');
+ el.innerHTML='<span class="num">'+n+'</span>'+(entry?'<span class="hours">'+fmt(mins(k))+'</span>':'');
+ el.addEventListener('click',()=>{selected=k;loadForm();render()});cal.append(el)
+}
+const keys=monthKeys(),total=keys.reduce((s,k)=>s+mins(k),0),yearPrefix=String(view.getFullYear())+'-',yearKeys=Object.keys(data).filter(k=>k.startsWith(yearPrefix));
+$('monthTotal').textContent=fmt(total);$('daysTotal').textContent=keys.length;$('yearTotal').textContent=fmt(yearKeys.reduce((s,k)=>s+mins(k),0));
+const rec=$('records');rec.innerHTML='';
+if(!keys.length){rec.innerHTML='<p class="note">Nenhuma hora registrada neste mês.</p>'}
+keys.forEach(k=>{const e=data[k],row=document.createElement('div');row.className='record';const left=document.createElement('div'),right=document.createElement('strong');
+left.innerHTML='<span>'+parse(k).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})+'</span>'+(e.note?'<small class="note"></small>':'');
+if(e.note)left.querySelector('small').textContent=e.note;
+right.textContent=fmt(mins(k));row.append(left,right);row.addEventListener('click',()=>{selected=k;loadForm();render();window.scrollTo({top:document.querySelector('.panel:nth-of-type(3)').offsetTop-10,behavior:'smooth'})});rec.append(row)});
+$('recordsCount').textContent=keys.length+' '+(keys.length===1?'registro':'registros');
+}
+function loadForm(){const e=data[selected]||{};$('selectedLabel').textContent=parse(selected).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});$('hours').value=e.hours??'';$('minutes').value=e.minutes??'';$('note').value=e.note||'';$('formTitle').textContent=e?'Editar registro':'Registrar horas';$('delete').hidden=!e;$('feedback').textContent=''}
+$('save').addEventListener('click',()=>{
+ let h=Number($('hours').value||0),m=Number($('minutes').value||0);
+ if(!Number.isInteger(h)||h<0||h>999||!Number.isInteger(m)||m<0||m>59){$('feedback').textContent='Informe horas inteiras e minutos entre 0 e 59.';return}
+ if(h===0&&m===0){$('feedback').textContent='Informe pelo menos um minuto de hora extra.';return}
+ data[selected]={hours:h,minutes:m,note:$('note').value.trim()};saveData();loadForm();render();$('feedback').textContent='Registro salvo com sucesso.'
+});
+$('delete').addEventListener('click',()=>{if(!data[selected])return;if(confirm('Excluir o registro deste dia?')){delete data[selected];saveData();loadForm();render()}});
+$('clear').addEventListener('click',()=>{$('hours').value='';$('minutes').value='';$('note').value='';$('feedback').textContent='Campos limpos.'});
+$('prev').addEventListener('click',()=>{view.setMonth(view.getMonth()-1);selected=iso(new Date(view.getFullYear(),view.getMonth(),1));loadForm();render()});
+$('next').addEventListener('click',()=>{view.setMonth(view.getMonth()+1);selected=iso(new Date(view.getFullYear(),view.getMonth(),1));loadForm();render()});
+$('todayBtn').addEventListener('click',()=>{const d=new Date();view=new Date(d.getFullYear(),d.getMonth(),1);selected=iso(d);loadForm();render()});
+$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backup-horas-extras.json';a.click();URL.revokeObjectURL(url)});
+$('importFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();for(const [k,v] of Object.entries(obj)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||!Number.isInteger(Number(v.hours))||!Number.isInteger(Number(v.minutes))||v.hours<0||v.minutes<0||v.minutes>59)throw Error()}if(confirm('Importar backup? Os dados atuais com as mesmas datas serão substituídos.')){data={...data,...obj};saveData();loadForm();render();alert('Backup importado.')} }catch(e){alert('Não foi possível importar. Verifique se o arquivo é um backup válido.')}ev.target.value=''});
+loadForm();render();
+})();
+</script>
+</body>
+</html>
