@@ -79,7 +79,7 @@ footer{text-align:center;color:#777;font-size:12px;margin-top:22px}
 <script>
 (()=>{
 const KEY='controle-horas-extras-v1';
-let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){data={}}
+let data={},storageOK=true;try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){data={};storageOK=false}
 let view=new Date();view.setDate(1);
 let selected=iso(new Date());
 const $=id=>document.getElementById(id);
@@ -88,7 +88,7 @@ function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate
 function parse(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
 function mins(k){return (Number(data[k]?.hours)||0)*60+(Number(data[k]?.minutes)||0)}
 function fmt(n){return Math.floor(n/60)+'h '+pad(n%60)+'min'}
-function saveData(){localStorage.setItem(KEY,JSON.stringify(data))}
+function saveData(){try{localStorage.setItem(KEY,JSON.stringify(data));storageOK=true;return true}catch(e){storageOK=false;return false}}
 function monthKeys(){const prefix=view.getFullYear()+'-'+pad(view.getMonth()+1)+'-';return Object.keys(data).filter(k=>k.startsWith(prefix)).sort()}
 function render(){
 $('monthTitle').textContent=view.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
@@ -116,7 +116,7 @@ $('save').addEventListener('click',()=>{
  let h=Number($('hours').value||0),m=Number($('minutes').value||0);
  if(!Number.isInteger(h)||h<0||h>999||!Number.isInteger(m)||m<0||m>59){$('feedback').textContent='Informe horas inteiras e minutos entre 0 e 59.';return}
  if(h===0&&m===0){$('feedback').textContent='Informe pelo menos um minuto de hora extra.';return}
- data[selected]={hours:h,minutes:m,note:$('note').value.trim()};saveData();loadForm();render();$('feedback').textContent='Registro salvo com sucesso.'
+ data[selected]={hours:h,minutes:m,note:$('note').value.trim()};const persisted=saveData();render();loadForm();$('feedback').textContent=persisted?'Registro salvo com sucesso.':'Registro adicionado nesta tela, mas o navegador bloqueou o armazenamento. Abra no Safari normal e permita dados do site.'
 });
 $('delete').addEventListener('click',()=>{if(!data[selected])return;if(confirm('Excluir o registro deste dia?')){delete data[selected];saveData();loadForm();render()}});
 $('clear').addEventListener('click',()=>{$('hours').value='';$('minutes').value='';$('note').value='';$('feedback').textContent='Campos limpos.'});
@@ -125,7 +125,7 @@ $('next').addEventListener('click',()=>{view.setMonth(view.getMonth()+1);selecte
 $('todayBtn').addEventListener('click',()=>{const d=new Date();view=new Date(d.getFullYear(),d.getMonth(),1);selected=iso(d);loadForm();render()});
 $('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backup-horas-extras.json';a.click();URL.revokeObjectURL(url)});
 $('importFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();for(const [k,v] of Object.entries(obj)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||!Number.isInteger(Number(v.hours))||!Number.isInteger(Number(v.minutes))||v.hours<0||v.minutes<0||v.minutes>59)throw Error()}if(confirm('Importar backup? Os dados atuais com as mesmas datas serão substituídos.')){data={...data,...obj};saveData();loadForm();render();alert('Backup importado.')} }catch(e){alert('Não foi possível importar. Verifique se o arquivo é um backup válido.')}ev.target.value=''});
-loadForm();render();
+loadForm();render();if(!storageOK)$('feedback').textContent='Atenção: o navegador não está permitindo salvar os registros neste dispositivo.';
 })();
 </script>
 </body>
